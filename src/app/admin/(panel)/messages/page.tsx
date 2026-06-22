@@ -1,0 +1,5 @@
+import Link from "next/link";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { formatDate } from "@/lib/utils";
+import { AdminPageHeader } from "@/components/admin/page-header";
+export default async function MessagesPage(){const s=await createSupabaseServerClient();const {data}=await s!.from("contact_messages").select("id,first_name,last_name,email,topic,status,created_at").order("created_at",{ascending:false});return <><AdminPageHeader eyebrow="Relacje z klientami" title="Wiadomości"/><section className="admin-card admin-table-wrap"><table className="admin-table"><thead><tr><th>Klient</th><th>Temat</th><th>Status</th><th>Data</th><th></th></tr></thead><tbody>{data?.length?data.map(m=><tr key={m.id}><td>{m.first_name} {m.last_name}<br/><small>{m.email}</small></td><td>{m.topic}</td><td><span className="badge">{m.status}</span></td><td>{formatDate(m.created_at)}</td><td><Link className="admin-button" href={`/admin/messages/${m.id}`}>Otwórz</Link></td></tr>):<tr><td colSpan={5}>Skrzynka jest pusta. Nowe zapytania pojawią się tutaj.</td></tr>}</tbody></table></section></>}

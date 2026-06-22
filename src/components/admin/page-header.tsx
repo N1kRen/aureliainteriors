@@ -1,0 +1,1 @@
+export function AdminPageHeader({eyebrow,title,children}:{eyebrow:string;title:string;children?:React.ReactNode}){return <header className="admin-topbar"><div><span className="admin-kicker">{eyebrow}</span><h1>{title}</h1></div>{children}</header>}

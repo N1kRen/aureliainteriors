@@ -1,0 +1,4 @@
+import Link from "next/link";
+import { AdminPageHeader } from "@/components/admin/page-header";
+const sections=[["Usługi","/admin/services","Oferta i orientacyjne ceny"],["Pakiety","/admin/pricing","Zakres pakietów cenowych"],["Realizacje","/admin/projects","Portfolio i zdjęcia projektów"],["Opinie","/admin/testimonials","Rekomendacje klientów"],["FAQ","/admin/faq","Najczęstsze pytania"],["Ustawienia","/admin/settings","Hero, dane kontaktowe i godziny"],["Media","/admin/gallery","Zdjęcia i opisy alternatywne"],["Wiadomości","/admin/messages","Leady i historia rozmów"]];
+export default function ContentPage(){return <><AdminPageHeader eyebrow="Strona publiczna" title="Treści strony"/><div className="admin-grid">{sections.map(([title,href,description])=><Link className="admin-card" href={href} key={href}><span className="admin-kicker">Edytuj</span><h2>{title}</h2><p>{description}</p></Link>)}</div></>}

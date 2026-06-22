@@ -1,0 +1,6 @@
+import Link from "next/link";
+import { CircleHelp, FolderKanban, GalleryVerticalEnd, Gauge, HandCoins, House, Inbox, Layers3, LogOut, MessageSquareQuote, Settings, Wrench } from "lucide-react";
+import { logout } from "@/app/admin/actions";
+
+const items = [["/admin",Gauge,"Pulpit"],["/admin/content",Layers3,"Treści strony"],["/admin/services",Wrench,"Usługi"],["/admin/pricing",HandCoins,"Cennik"],["/admin/projects",FolderKanban,"Realizacje"],["/admin/testimonials",MessageSquareQuote,"Opinie"],["/admin/faq",CircleHelp,"FAQ"],["/admin/gallery",GalleryVerticalEnd,"Media"],["/admin/messages",Inbox,"Wiadomości"],["/admin/settings",Settings,"Ustawienia"]] as const;
+export function AdminSidebar(){return <aside className="admin-sidebar"><Link className="brand" href="/admin"><span className="brand-mark">A</span><span className="brand-name">Aurelia<small>Panel właściciela</small></span></Link><nav className="admin-nav">{items.map(([href,Icon,label])=><Link href={href} key={href}><Icon size={17}/>{label}</Link>)}<Link href="/" target="_blank"><House size={17}/>Zobacz stronę</Link><form action={logout}><button className="admin-button" style={{width:"100%",marginTop:"1rem",color:"white",borderColor:"rgba(255,255,255,.25)"}}><LogOut size={15}/>Wyloguj się</button></form></nav></aside>}
