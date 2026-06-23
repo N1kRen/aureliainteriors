@@ -8,6 +8,31 @@ import { contentItemSchema, settingsSchema } from "@/lib/validators/admin";
 import { replySchema } from "@/lib/validators/contact";
 import { sendAdminReply } from "@/lib/email";
 
+type ContentEntity = "services" | "pricing_packages" | "projects" | "testimonials" | "faq_items";
+
+const adminPathByEntity: Record<ContentEntity, string> = {
+  services: "/admin/services",
+  pricing_packages: "/admin/pricing",
+  projects: "/admin/projects",
+  testimonials: "/admin/testimonials",
+  faq_items: "/admin/faq",
+};
+
+function revalidateContent(entity: ContentEntity, projectSlugs: Array<string | null | undefined> = []) {
+  const paths = new Set<string>(["/", adminPathByEntity[entity]]);
+
+  if (entity === "services") paths.add("/uslugi");
+  if (entity === "pricing_packages") paths.add("/cennik");
+  if (entity === "projects") {
+    paths.add("/realizacje");
+    for (const slug of projectSlugs) {
+      if (slug) paths.add(`/realizacje/${slug}`);
+    }
+  }
+
+  for (const path of paths) revalidatePath(path);
+}
+
 export async function login(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect("/admin/login?error=config");
@@ -41,6 +66,12 @@ export async function saveContent(formData: FormData) {
     featured: formData.get("featured") === "on",
   };
   const item = contentItemSchema.parse(raw);
+  let previousProjectSlug: string | null = null;
+  if (item.entity === "projects" && item.id) {
+    const { data, error } = await supabase.from("projects").select("slug").eq("id", item.id).maybeSingle();
+    if (error) throw new Error(error.message);
+    previousProjectSlug = data?.slug ?? null;
+  }
   const common = { title: item.title, description: item.description, slug: item.slug, price: item.price, published: item.published, updated_at: new Date().toISOString() };
   let error: { message: string } | null = null;
   if (item.entity === "projects") {
@@ -52,7 +83,7 @@ export async function saveContent(formData: FormData) {
     error = result.error;
   }
   if (error) throw new Error(error.message);
-  revalidatePath(`/admin/${item.entity === "pricing_packages" ? "pricing" : item.entity}`);
+  revalidateContent(item.entity, [previousProjectSlug, item.slug]);
 }
 
 export async function deleteContent(formData: FormData) {
@@ -60,9 +91,15 @@ export async function deleteContent(formData: FormData) {
   const parsed = contentItemSchema.pick({ id: true, entity: true }).safeParse({ id: formData.get("id"), entity: formData.get("entity") });
   if (!parsed.success || !parsed.data.id) throw new Error("Nieprawidłowe dane.");
   const supabase = await createSupabaseServerClient();
+  let deletedProjectSlug: string | null = null;
+  if (parsed.data.entity === "projects") {
+    const { data, error } = await supabase!.from("projects").select("slug").eq("id", parsed.data.id).maybeSingle();
+    if (error) throw new Error(error.message);
+    deletedProjectSlug = data?.slug ?? null;
+  }
   const { error } = await supabase!.from(parsed.data.entity).delete().eq("id", parsed.data.id);
   if (error) throw new Error(error.message);
-  revalidatePath("/admin");
+  revalidateContent(parsed.data.entity, [deletedProjectSlug]);
 }
 
 export async function saveSettings(formData: FormData) {
@@ -73,6 +110,7 @@ export async function saveSettings(formData: FormData) {
   const { error } = await supabase!.from("site_settings").upsert(rows, { onConflict: "key" });
   if (error) throw new Error(error.message);
   revalidatePath("/admin/settings");
+  revalidatePath("/");
 }
 
 export async function updateMessageStatus(formData: FormData) {

@@ -4,6 +4,8 @@ import { ArrowRight } from "lucide-react";
 import { PublicShell } from "@/components/site/public-shell";
 import { getFaqs, getPackages, getProjects, getServices, getSiteSettings, getTestimonials } from "@/lib/repository";
 
+export const revalidate = 300;
+
 export default async function HomePage() {
   const [packages, projects, services, settings, testimonials, faqs] = await Promise.all([getPackages(), getProjects(), getServices(), getSiteSettings(), getTestimonials(), getFaqs()]);
   return <PublicShell transparentHeader>
