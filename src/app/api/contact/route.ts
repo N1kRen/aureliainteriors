@@ -24,12 +24,12 @@ export async function POST(request: Request) {
     budget: input.budget || null,
     message: input.message,
     consent: input.consent,
-  }).select("id").single();
+  }).select("id,reply_token").single();
 
   if (error || !data) return NextResponse.json({ error: "Nie udało się zapisać wiadomości. Spróbuj ponownie." }, { status: 500 });
 
   try {
-    await sendContactEmails(input, data.id);
+    await sendContactEmails(input, data.id, data.reply_token);
   } catch (emailError) {
     console.error("Contact email failed after persistence", emailError);
   }

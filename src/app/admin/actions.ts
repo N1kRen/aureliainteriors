@@ -127,13 +127,38 @@ export async function replyToMessage(formData: FormData) {
   const admin = await requireAdmin();
   const input = replySchema.parse({ messageId: formData.get("messageId"), body: formData.get("body") });
   const supabase = await createSupabaseServerClient();
-  const { data: lead } = await supabase!.from("contact_messages").select("first_name,email,message").eq("id", input.messageId).single();
+  const { data: lead } = await supabase!.from("contact_messages").select("first_name,email,message,reply_token").eq("id", input.messageId).single();
   if (!lead) throw new Error("Nie znaleziono wiadomości.");
-  const { data: reply, error } = await supabase!.from("message_replies").insert({ message_id: input.messageId, admin_id: admin.user.id, body: input.body }).select("id").single();
+  const { data: latestInbound } = await supabase!
+    .from("message_replies")
+    .select("internet_message_id")
+    .eq("message_id", input.messageId)
+    .eq("direction", "inbound")
+    .not("internet_message_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const { data: reply, error } = await supabase!.from("message_replies").insert({
+    message_id: input.messageId,
+    admin_id: admin.user.id,
+    body: input.body,
+    direction: "outbound",
+    sender_email: process.env.EMAIL_FROM ?? null,
+  }).select("id").single();
   if (error || !reply) throw new Error(error?.message ?? "Nie udało się zapisać odpowiedzi.");
 
   try {
-    await sendAdminReply(lead.email, lead.first_name, input.body, lead.message);
+    const delivery = await sendAdminReply(
+      lead.email,
+      lead.first_name,
+      input.body,
+      lead.message,
+      lead.reply_token,
+      latestInbound?.internet_message_id,
+    );
+    if (delivery?.id && delivery.id !== "development-log") {
+      await supabase!.from("message_replies").update({ provider_email_id: delivery.id }).eq("id", reply.id);
+    }
   } catch (emailError) {
     await supabase!.from("message_replies").delete().eq("id", reply.id);
     console.error("Admin reply email failed", emailError);

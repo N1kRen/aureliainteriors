@@ -4,7 +4,13 @@ import { formatDate } from "@/lib/utils";
 import { replyToMessage, updateMessageStatus } from "@/app/admin/actions";
 import { AdminPageHeader } from "@/components/admin/page-header";
 
-type Reply = { id: string; body: string; created_at: string };
+type Reply = {
+  id: string;
+  body: string;
+  created_at: string;
+  direction: "inbound" | "outbound";
+  sender_email: string | null;
+};
 
 export default async function MessagePage({
   params,
@@ -55,7 +61,13 @@ export default async function MessagePage({
       <section>
         <div className="message-thread">
           <article className="message-bubble"><small>{formatDate(message.created_at)}</small><p>{message.message}</p></article>
-          {replies.map((reply: Reply) => <article className="message-bubble reply" key={reply.id}><small>Odpowiedź · {formatDate(reply.created_at)}</small><p>{reply.body}</p></article>)}
+          {replies.map((reply: Reply) => {
+            const isOutbound = reply.direction !== "inbound";
+            return <article className={`message-bubble${isOutbound ? " reply" : ""}`} key={reply.id}>
+              <small>{isOutbound ? "Odpowiedź studia" : "Odpowiedź klienta"} · {formatDate(reply.created_at)}</small>
+              <p>{reply.body}</p>
+            </article>;
+          })}
         </div>
         <form className="admin-card" action={replyToMessage} style={{marginTop:"1rem"}}>
           <input type="hidden" name="messageId" value={id}/>

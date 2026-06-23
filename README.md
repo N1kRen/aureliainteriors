@@ -25,7 +25,7 @@ Open `http://localhost:3000`. Without Supabase variables, public demo content re
 
 ## Database and first administrator
 
-1. In Supabase SQL Editor, run `supabase/migrations/001_initial_schema.sql`.
+1. In Supabase SQL Editor, run `supabase/migrations/001_initial_schema.sql`, followed by `supabase/migrations/002_inbound_email_threads.sql`.
 2. In **Authentication → Users**, create the first user with a strong password and confirm the email.
 3. Copy the user UUID and run this once in SQL Editor:
 
@@ -47,9 +47,21 @@ Never expose `SUPABASE_SERVICE_ROLE_KEY` or `RESEND_API_KEY` through `NEXT_PUBLI
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only contact persistence |
 | `RESEND_API_KEY` | Transactional email; optional in development |
 | `EMAIL_FROM` / `OWNER_EMAIL` | Sender and studio notification address |
+| `EMAIL_REPLY_ADDRESS` | Base inbound address, for example `reply@aureliainteriors.pl` |
+| `RESEND_WEBHOOK_SECRET` | Signing secret for the Resend inbound webhook |
 | `NEXT_PUBLIC_SITE_URL` | Canonical URL and admin email links |
 
 When `RESEND_API_KEY` is absent in development, sanitized email payloads are logged. Production intentionally reports a configuration error instead of pretending delivery succeeded.
+
+## Incoming customer replies
+
+The admin inbox supports bidirectional email after `002_inbound_email_threads.sql` has been applied. In Resend, enable Receiving for `aureliainteriors.pl`, add the MX record shown by Resend to Vercel DNS, and create an `email.received` webhook pointing to:
+
+```text
+https://www.aureliainteriors.pl/api/webhooks/resend
+```
+
+Copy its signing secret to `RESEND_WEBHOOK_SECRET` in Vercel and set `EMAIL_REPLY_ADDRESS=reply@aureliainteriors.pl`. Deploy again after changing environment variables. Outgoing messages use a tagged address such as `reply+<conversation-token>@aureliainteriors.pl`; this keeps replies mapped to the correct protected admin conversation while presenting the Aurelia reply domain to customers. Incoming webhook deliveries are signature-verified, sender-validated, and deduplicated before persistence.
 
 ## Quality checks
 

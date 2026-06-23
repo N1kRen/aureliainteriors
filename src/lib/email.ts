@@ -1,11 +1,13 @@
 import { Resend } from "resend";
 import type { ContactInput } from "@/lib/validators/contact";
+import { createConversationReplyTo } from "@/lib/email-thread";
 
 type EmailPayload = {
   to: string;
   subject: string;
   html: string;
   replyTo?: string;
+  headers?: Record<string, string>;
 };
 
 function escapeHtml(value: string) {
@@ -52,7 +54,8 @@ async function sendEmail(payload: EmailPayload) {
 
 export async function sendContactEmails(
   input: ContactInput,
-  messageId: string
+  messageId: string,
+  replyToken: string,
 ) {
   const owner = process.env.OWNER_EMAIL;
 
@@ -61,6 +64,7 @@ export async function sendContactEmails(
   ).replace(/\/$/, "");
 
   const adminUrl = `${baseUrl}/admin`;
+  const conversationReplyTo = createConversationReplyTo(replyToken);
 
   const deliveries: Array<Promise<unknown>> = [];
 
@@ -96,7 +100,7 @@ export async function sendContactEmails(
   deliveries.push(
     sendEmail({
       to: input.email,
-      ...(owner ? { replyTo: owner } : {}),
+      ...(conversationReplyTo ? { replyTo: conversationReplyTo } : {}),
       subject: "Dziękujemy za wiadomość — Aurelia Interiors Studio",
       html: `
         <h1>Dziękujemy, ${escapeHtml(input.firstName)}.</h1>
@@ -118,11 +122,21 @@ export async function sendAdminReply(
   to: string,
   name: string,
   body: string,
-  original: string
+  original: string,
+  replyToken: string,
+  threadMessageId?: string | null,
 ) {
+  const conversationReplyTo = createConversationReplyTo(replyToken);
+
   return sendEmail({
     to,
-    ...(process.env.OWNER_EMAIL ? { replyTo: process.env.OWNER_EMAIL } : {}),
+    ...(conversationReplyTo ? { replyTo: conversationReplyTo } : {}),
+    ...(threadMessageId ? {
+      headers: {
+        "In-Reply-To": threadMessageId,
+        References: threadMessageId,
+      },
+    } : {}),
     subject: "Odpowiedź od Aurelia Interiors Studio",
     html: `
       <h1>Dzień dobry, ${escapeHtml(name)}.</h1>
@@ -133,6 +147,37 @@ export async function sendAdminReply(
           W nawiązaniu do wiadomości:<br>
           ${escapeHtml(original).replaceAll("\n", "<br>")}
         </small>
+      </p>
+    `,
+  });
+}
+
+export async function sendInboundReplyNotification(input: {
+  messageId: string;
+  customerName: string;
+  customerEmail: string;
+  body: string;
+}) {
+  const owner = process.env.OWNER_EMAIL;
+  if (!owner) return null;
+
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.aureliainteriors.pl"
+  ).replace(/\/$/, "");
+  const messageUrl = `${baseUrl}/admin/messages/${input.messageId}`;
+
+  return sendEmail({
+    to: owner,
+    subject: `Nowa odpowiedź od ${input.customerName}`,
+    html: `
+      <h1>Klient odpowiedział na wiadomość</h1>
+      <p><b>Klient:</b> ${escapeHtml(input.customerName)}</p>
+      <p><b>E-mail:</b> ${escapeHtml(input.customerEmail)}</p>
+      <p>${escapeHtml(input.body).replaceAll("\n", "<br>")}</p>
+      <p>
+        <a href="${messageUrl}" style="display:inline-block;padding:12px 18px;background:#1f1f1f;color:#ffffff;text-decoration:none;border-radius:4px;">
+          Otwórz rozmowę w panelu
+        </a>
       </p>
     `,
   });
