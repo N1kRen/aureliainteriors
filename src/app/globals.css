@@ -190,7 +190,7 @@ img { max-width: 100%; }
 /* Public visual polish */
 .public-site {
   min-height: 100vh;
-  overflow: clip;
+  overflow-x: clip;
   background:
     radial-gradient(circle at 12% 8%, rgba(193, 153, 104, .18), transparent 30rem),
     radial-gradient(circle at 86% 22%, rgba(79, 54, 36, .12), transparent 34rem),
@@ -271,6 +271,7 @@ img { max-width: 100%; }
 .public-site .site-header {
   position: fixed;
   inset: 1rem 0 auto;
+  z-index: 80;
   color: white;
   pointer-events: none;
 }
@@ -408,6 +409,8 @@ img { max-width: 100%; }
 }
 
 .public-site .service-card {
+  display: flex;
+  flex-direction: column;
   min-height: 340px;
   overflow: hidden;
   border: 1px solid rgba(28, 27, 25, .09) !important;
@@ -458,6 +461,24 @@ img { max-width: 100%; }
 .public-site .service-number {
   position: relative;
   z-index: 1;
+}
+
+.public-site .service-card h3 {
+  margin-top: clamp(2.75rem, 4vw, 4rem);
+}
+
+.public-site .service-card p {
+  margin-bottom: 1.25rem;
+}
+
+.public-site .service-price {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  display: inline-flex;
+  width: fit-content;
+  margin-top: auto;
+  padding-top: 1rem;
 }
 
 .public-site .dark-section {
@@ -556,10 +577,20 @@ img { max-width: 100%; }
 .public-site .page-hero {
   position: relative;
   overflow: hidden;
-  padding: clamp(7.5rem, 13vw, 12rem) 0 clamp(4rem, 7vw, 6rem);
+  padding: clamp(5.5rem, 8vw, 8rem) 0 clamp(3.5rem, 5vw, 5.5rem);
   background:
     radial-gradient(circle at 75% 25%, rgba(193, 153, 104, .18), transparent 27rem),
     linear-gradient(180deg, #fbf8f2, #f1e8dc);
+}
+
+.public-site .page-hero + .section {
+  padding-top: clamp(3.25rem, 6vw, 5rem);
+}
+
+.public-site .page-hero h1 {
+  max-width: 980px;
+  font-size: clamp(3.35rem, 7.2vw, 7rem);
+  line-height: .94;
 }
 
 .public-site .page-hero::after {
@@ -585,7 +616,8 @@ img { max-width: 100%; }
 }
 
 .public-site .contact-details {
-  top: 6rem;
+  position: static;
+  top: auto;
   padding: 1.5rem;
   border: 1px solid rgba(28, 27, 25, .09);
   border-radius: 1.5rem;
@@ -989,7 +1021,7 @@ img { max-width: 100%; }
   }
 
   .public-site .page-hero {
-    padding-top: 7.25rem;
+    padding-top: 5.75rem;
   }
 
   .public-site .page-hero h1 {
@@ -1037,8 +1069,9 @@ img { max-width: 100%; }
   }
 
   .public-site .service-price {
-    left: 1.35rem;
-    bottom: 1.25rem;
+    left: auto;
+    bottom: auto;
+    padding-top: .8rem;
   }
 
   .public-site .process-list {
