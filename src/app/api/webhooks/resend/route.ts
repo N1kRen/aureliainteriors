@@ -7,6 +7,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 
+const replyBoundaryLabel = "Odpowiedz nad tą linią";
+
 function htmlToText(value: string) {
   return value
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -23,15 +25,43 @@ function htmlToText(value: string) {
 }
 
 function removeQuotedHistory(value: string) {
-  const lines = value.replace(/\r\n/g, "\n").split("\n");
-  const markerIndex = lines.findIndex((line) => {
+  const normalizedText = value
+    .replace(/\r\n/g, "\n")
+    .replace(/\u00a0/g, " ")
+    .replace(/[\u200b-\u200f\u202a-\u202e]/g, "")
+    .trim();
+
+  const quoteMarkers = [
+    new RegExp(replyBoundaryLabel, "i"),
+    /(?:^|\n)\s*On .{1,300}wrote:\s*/i,
+    /(?:^|\n)\s*W dniu .{1,300}napisał(?:a|\(a\))?:\s*/i,
+    /(?:^|\n)\s*.+użytkownik .{1,240}napisał(?:a|\(a\))?:\s*/i,
+    /(?:^|\n|\s)(?:pon\.?|wt\.?|śr\.?|czw\.?|pt\.?|sob\.?|niedz\.?|mon|tue|wed|thu|fri|sat|sun)[^\n]{0,240}<[^>\n]+>\s+napisa(?:ł|l)\(a\):/iu,
+    /(?:^|\n|\s)[^\n]{0,240}<[^>\n]+>\s+(?:wrote|napisa(?:ł|l)(?:a|\(a\))?):\s*/iu,
+    /(?:^|\n)\s*-{2,}\s*(Original Message|Wiadomość oryginalna)/i,
+    /(?:^|\n)\s*(From|Od):\s.+/i,
+  ];
+
+  const markerIndex = quoteMarkers.reduce<number>((earliest, marker) => {
+    const match = marker.exec(normalizedText);
+    if (!match || match.index < 0) return earliest;
+    return earliest === -1 ? match.index : Math.min(earliest, match.index);
+  }, -1);
+
+  const withoutHistory = markerIndex >= 0
+    ? normalizedText.slice(0, markerIndex)
+    : normalizedText;
+
+  const lines = withoutHistory.split("\n");
+  const legacyLineMarkerIndex = lines.findIndex((line) => {
     const normalized = line.trim();
     return /^On .+wrote:$/i.test(normalized)
       || /^W dniu .+napisał(?:a)?:$/i.test(normalized)
+      || /^.+<[^>]+>\s+napisa(?:ł|l)\(a\):$/iu.test(normalized)
       || /^.+użytkownik .+napisał(?:a)?:$/i.test(normalized)
       || /^-{2,}\s*(Original Message|Wiadomość oryginalna)/i.test(normalized);
   });
-  const replyLines = markerIndex >= 0 ? lines.slice(0, markerIndex) : lines;
+  const replyLines = legacyLineMarkerIndex >= 0 ? lines.slice(0, legacyLineMarkerIndex) : lines;
 
   return replyLines
     .filter((line) => !line.trimStart().startsWith(">"))
