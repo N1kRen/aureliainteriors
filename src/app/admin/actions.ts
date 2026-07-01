@@ -123,6 +123,21 @@ export async function updateMessageStatus(formData: FormData) {
   revalidatePath(`/admin/messages/${id}`);
 }
 
+export async function deleteMessage(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") || "");
+  if (!id) throw new Error("Nieprawidłowa wiadomość.");
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase!.from("contact_messages").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/messages");
+  revalidatePath(`/admin/messages/${id}`);
+  redirect("/admin/messages?deleted=1");
+}
+
 export async function replyToMessage(formData: FormData) {
   const admin = await requireAdmin();
   const input = replySchema.parse({ messageId: formData.get("messageId"), body: formData.get("body") });
