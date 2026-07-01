@@ -11,6 +11,11 @@ type EmailPayload = {
   headers?: Record<string, string>;
 };
 
+export type ConversationEmailEntry = {
+  label: string;
+  body: string;
+};
+
 const replyBoundaryLabel = "Odpowiedz nad tą linią";
 
 function escapeHtml(value: string) {
@@ -35,6 +40,44 @@ function primaryButton(label: string, href: string) {
     <a href="${escapeHtml(href)}" style="display:inline-block;padding:13px 18px;background:#24211d;color:#ffffff;text-decoration:none;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">
       ${escapeHtml(label)}
     </a>
+  `;
+}
+
+function conversationText(entries: ConversationEmailEntry[]) {
+  if (!entries.length) return "";
+
+  return [
+    "Kontekst rozmowy:",
+    "",
+    ...entries.flatMap((entry) => [
+      `${entry.label}:`,
+      formatPlainText(entry.body),
+      "",
+    ]),
+  ].join("\n").trim();
+}
+
+function conversationTimeline(entries: ConversationEmailEntry[]) {
+  if (!entries.length) return "";
+
+  return `
+    <div style="margin:28px 0 0;">
+      <div style="margin:0 0 12px;color:#8b674b;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;font-weight:700;">
+        Historia rozmowy
+      </div>
+      <div style="border-left:2px solid #d8c7b3;padding-left:16px;">
+        ${entries.map((entry, index) => `
+          <div style="margin:${index === 0 ? "0" : "14px"} 0 0;padding:14px 16px;border-radius:14px;background:${index % 2 === 0 ? "#faf7f1" : "#fffdf8"};border:1px solid #e5ded3;">
+            <div style="margin-bottom:7px;color:#8b674b;font-size:10px;letter-spacing:0.13em;text-transform:uppercase;font-weight:700;">
+              ${escapeHtml(entry.label)}
+            </div>
+            <div style="font-size:13px;line-height:1.65;color:#5f5449;">
+              ${formatHtmlText(entry.body)}
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
   `;
 }
 
@@ -231,11 +274,14 @@ export async function sendAdminReply(
   original: string,
   replyToken: string,
   threadMessageId?: string | null,
+  conversation: ConversationEmailEntry[] = [],
 ) {
   const conversationReplyTo = createConversationReplyTo(replyToken);
   const safeName = name.trim() || "dzień dobry";
   const formattedBody = formatHtmlText(body);
-  const formattedOriginal = formatHtmlText(original);
+  const conversationEntries = conversation.length
+    ? conversation
+    : [{ label: "Pierwsza wiadomość klienta", body: original }];
 
   return sendEmail({
     to,
@@ -258,6 +304,8 @@ export async function sendAdminReply(
       "",
       "W nawiązaniu do wiadomości:",
       formatPlainText(original),
+      "",
+      conversationText(conversationEntries),
     ].join("\n"),
     html: emailShell({
       preheader: "Odpowiedź od Aurelia Interiors Studio.",
@@ -276,12 +324,7 @@ export async function sendAdminReply(
           ${escapeHtml(replyBoundaryLabel)}
         </div>
 
-        <div style="padding:16px 18px;border-left:3px solid #b89462;background:#faf7f1;color:#6a6056;font-size:13px;line-height:1.65;">
-          <div style="margin-bottom:8px;color:#8b674b;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;font-weight:700;">
-            W nawiązaniu do wiadomości
-          </div>
-          ${formattedOriginal}
-        </div>
+        ${conversationTimeline(conversationEntries)}
       `,
     }),
   });
@@ -291,7 +334,9 @@ export async function sendInboundReplyNotification(input: {
   messageId: string;
   customerName: string;
   customerEmail: string;
+  topic?: string;
   body: string;
+  conversation?: ConversationEmailEntry[];
 }) {
   const owner = process.env.OWNER_EMAIL;
   if (!owner) return null;
@@ -309,8 +354,12 @@ export async function sendInboundReplyNotification(input: {
       "",
       `Klient: ${input.customerName}`,
       `E-mail: ${input.customerEmail}`,
+      ...(input.topic ? [`Temat: ${input.topic}`] : []),
       "",
+      "Nowa odpowiedź klienta:",
       formatPlainText(input.body),
+      "",
+      input.conversation?.length ? conversationText(input.conversation) : "",
       "",
       messageUrl,
     ].join("\n"),
@@ -325,9 +374,19 @@ export async function sendInboundReplyNotification(input: {
         <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#6a6056;">
           <b style="color:#24211d;">E-mail:</b> ${escapeHtml(input.customerEmail)}
         </p>
+        ${input.topic ? `
+          <p style="margin:-12px 0 22px;font-size:14px;line-height:1.6;color:#6a6056;">
+            <b style="color:#24211d;">Temat:</b> ${escapeHtml(input.topic)}
+          </p>
+        ` : ""}
+        <div style="margin:0 0 10px;color:#8b674b;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;font-weight:700;">
+          Nowa odpowiedź klienta
+        </div>
         <div style="margin:0 0 24px;padding:18px;border-radius:16px;background:#faf7f1;border:1px solid #e5ded3;font-size:15px;line-height:1.7;color:#24211d;">
           ${formatHtmlText(input.body)}
         </div>
+        ${input.conversation?.length ? conversationTimeline(input.conversation) : ""}
+        <div style="height:24px;line-height:24px;">&nbsp;</div>
         ${primaryButton("Otwórz rozmowę w panelu", messageUrl)}
       `,
     }),

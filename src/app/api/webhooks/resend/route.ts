@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { Resend, type WebhookEventPayload } from "resend";
-import { sendInboundReplyNotification } from "@/lib/email";
+import { sendInboundReplyNotification, type ConversationEmailEntry } from "@/lib/email";
 import { extractEmailAddress, findConversationReplyToken } from "@/lib/email-thread";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -134,7 +134,7 @@ export async function POST(request: Request) {
 
   const { data: contactMessage, error: messageError } = await supabase
     .from("contact_messages")
-    .select("id,first_name,last_name,email")
+    .select("id,first_name,last_name,email,topic,message")
     .eq("reply_token", replyToken)
     .maybeSingle();
 
@@ -158,6 +158,21 @@ export async function POST(request: Request) {
   const rawBody = received.text || (received.html ? htmlToText(received.html) : "");
   const body = removeQuotedHistory(rawBody).slice(0, 20_000)
     || "Klient wysłał wiadomość bez treści tekstowej.";
+  const { data: recentReplies } = await supabase
+    .from("message_replies")
+    .select("body,direction,created_at")
+    .eq("message_id", contactMessage.id)
+    .order("created_at", { ascending: false })
+    .limit(4);
+  const conversation: ConversationEmailEntry[] = [
+    { label: "Pierwsza wiadomość klienta", body: contactMessage.message },
+    ...[...(recentReplies ?? [])]
+      .reverse()
+      .map((reply) => ({
+        label: reply.direction === "inbound" ? "Odpowiedź klienta" : "Odpowiedź studia",
+        body: reply.body,
+      })),
+  ];
   const { error: insertError } = await supabase.from("message_replies").insert({
     message_id: contactMessage.id,
     admin_id: null,
@@ -187,7 +202,9 @@ export async function POST(request: Request) {
       messageId: contactMessage.id,
       customerName: `${contactMessage.first_name} ${contactMessage.last_name}`,
       customerEmail: senderEmail,
+      topic: contactMessage.topic,
       body,
+      conversation,
     });
   } catch (notificationError) {
     console.error("Inbound reply notification failed after persistence", notificationError);

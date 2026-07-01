@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { contentItemSchema, settingsSchema } from "@/lib/validators/admin";
 import { replySchema } from "@/lib/validators/contact";
-import { sendAdminReply } from "@/lib/email";
+import { sendAdminReply, type ConversationEmailEntry } from "@/lib/email";
 
 type ContentEntity = "services" | "pricing_packages" | "projects" | "testimonials" | "faq_items";
 
@@ -153,6 +153,21 @@ export async function replyToMessage(formData: FormData) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  const { data: recentReplies } = await supabase!
+    .from("message_replies")
+    .select("body,direction,created_at")
+    .eq("message_id", input.messageId)
+    .order("created_at", { ascending: false })
+    .limit(4);
+  const conversation: ConversationEmailEntry[] = [
+    { label: "Pierwsza wiadomość klienta", body: lead.message },
+    ...[...(recentReplies ?? [])]
+      .reverse()
+      .map((reply) => ({
+        label: reply.direction === "inbound" ? "Odpowiedź klienta" : "Odpowiedź studia",
+        body: reply.body,
+      })),
+  ];
   const { data: reply, error } = await supabase!.from("message_replies").insert({
     message_id: input.messageId,
     admin_id: admin.user.id,
@@ -170,6 +185,7 @@ export async function replyToMessage(formData: FormData) {
       lead.message,
       lead.reply_token,
       latestInbound?.internet_message_id,
+      conversation,
     );
     if (delivery?.id && delivery.id !== "development-log") {
       await supabase!.from("message_replies").update({ provider_email_id: delivery.id }).eq("id", reply.id);
