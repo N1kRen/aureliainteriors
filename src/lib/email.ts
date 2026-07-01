@@ -126,6 +126,8 @@ export async function sendContactEmails(
 
   const adminUrl = `${baseUrl}/admin`;
   const conversationReplyTo = createConversationReplyTo(replyToken);
+  const customerName = `${input.firstName} ${input.lastName}`;
+  const safeBudget = input.budget || "Nie podano";
 
   const deliveries: Array<Promise<unknown>> = [];
 
@@ -134,26 +136,45 @@ export async function sendContactEmails(
       sendEmail({
         to: owner,
         replyTo: input.email,
-        subject: `Nowe zapytanie: ${input.firstName} ${input.lastName}`,
-        html: `
-          <h1>Nowa wiadomość</h1>
+        subject: `Nowe zapytanie: ${customerName}`,
+        text: [
+          "Nowa wiadomość z formularza",
+          "",
+          `Klient: ${customerName}`,
+          `E-mail: ${input.email}`,
+          `Telefon: ${input.phone}`,
+          `Temat: ${input.topic}`,
+          `Budżet: ${safeBudget}`,
+          "",
+          formatPlainText(input.message),
+          "",
+          `Panel: ${adminUrl}`,
+          `ID wiadomości: ${messageId}`,
+        ].join("\n"),
+        html: emailShell({
+          preheader: `Nowe zapytanie od ${customerName}.`,
+          eyebrow: "Nowa wiadomość z formularza",
+          title: `Nowe zapytanie: ${customerName}`,
+          children: `
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;font-size:14px;line-height:1.7;color:#6a6056;">
+              <tr><td style="padding:4px 0;width:115px;color:#8b674b;font-weight:700;">Klient</td><td style="padding:4px 0;color:#24211d;">${escapeHtml(customerName)}</td></tr>
+              <tr><td style="padding:4px 0;width:115px;color:#8b674b;font-weight:700;">E-mail</td><td style="padding:4px 0;"><a href="mailto:${escapeHtml(input.email)}" style="color:#1f4e8c;">${escapeHtml(input.email)}</a></td></tr>
+              <tr><td style="padding:4px 0;width:115px;color:#8b674b;font-weight:700;">Telefon</td><td style="padding:4px 0;color:#24211d;">${escapeHtml(input.phone)}</td></tr>
+              <tr><td style="padding:4px 0;width:115px;color:#8b674b;font-weight:700;">Temat</td><td style="padding:4px 0;color:#24211d;">${escapeHtml(input.topic)}</td></tr>
+              <tr><td style="padding:4px 0;width:115px;color:#8b674b;font-weight:700;">Budżet</td><td style="padding:4px 0;color:#24211d;">${escapeHtml(safeBudget)}</td></tr>
+            </table>
 
-          <p><b>Klient:</b> ${escapeHtml(input.firstName)} ${escapeHtml(input.lastName)}</p>
-          <p><b>E-mail:</b> ${escapeHtml(input.email)}</p>
-          <p><b>Telefon:</b> ${escapeHtml(input.phone)}</p>
-          <p><b>Temat:</b> ${escapeHtml(input.topic)}</p>
-          <p><b>Budżet:</b> ${escapeHtml(input.budget || "Nie podano")}</p>
+            <div style="margin:0 0 24px;padding:18px;border-radius:16px;background:#faf7f1;border:1px solid #e5ded3;font-size:15px;line-height:1.7;color:#24211d;">
+              ${formatHtmlText(input.message)}
+            </div>
 
-          <p>${escapeHtml(input.message).replaceAll("\n", "<br>")}</p>
+            ${primaryButton("Otwórz panel administratora", adminUrl)}
 
-          <p>
-            <a href="${adminUrl}" style="display:inline-block;padding:12px 18px;background:#1f1f1f;color:#ffffff;text-decoration:none;border-radius:4px;">
-              Otwórz panel administratora
-            </a>
-          </p>
-
-          <p><small>ID wiadomości: ${escapeHtml(messageId)}</small></p>
-        `,
+            <p style="margin:18px 0 0;color:#8a8177;font-size:11px;line-height:1.5;">
+              ID wiadomości: ${escapeHtml(messageId)}
+            </p>
+          `,
+        }),
       })
     );
   }
@@ -163,11 +184,35 @@ export async function sendContactEmails(
       to: input.email,
       ...(conversationReplyTo ? { replyTo: conversationReplyTo } : {}),
       subject: "Dziękujemy za wiadomość — Aurelia Interiors Studio",
-      html: `
-        <h1>Dziękujemy, ${escapeHtml(input.firstName)}.</h1>
-        <p>Otrzymaliśmy Twoją wiadomość. Wrócimy z odpowiedzią w ciągu jednego dnia roboczego.</p>
-        <p>Do usłyszenia,<br>Aurelia Interiors Studio</p>
-      `,
+      text: [
+        `Dziękujemy, ${input.firstName}.`,
+        "",
+        "Otrzymaliśmy Twoją wiadomość. Wrócimy z odpowiedzią w ciągu jednego dnia roboczego.",
+        "",
+        "Możesz odpowiedzieć bezpośrednio na kolejną wiadomość od naszego studia.",
+        "",
+        "Do usłyszenia,",
+        "Aurelia Interiors Studio",
+      ].join("\n"),
+      html: emailShell({
+        preheader: "Otrzymaliśmy Twoją wiadomość.",
+        eyebrow: "Potwierdzenie zgłoszenia",
+        title: `Dziękujemy, ${input.firstName}.`,
+        children: `
+          <div style="font-size:16px;line-height:1.75;color:#24211d;">
+            Otrzymaliśmy Twoją wiadomość. Wrócimy z odpowiedzią w ciągu jednego dnia roboczego.
+          </div>
+
+          <div style="margin:24px 0;padding:16px 18px;border-radius:16px;background:#f6efe5;border:1px solid #e2d5c4;color:#5f5449;font-size:14px;line-height:1.65;">
+            Jeśli będziemy potrzebować dodatkowych informacji, odpiszemy w tej samej rozmowie.
+          </div>
+
+          <p style="margin:0;color:#6a6056;font-size:14px;line-height:1.7;">
+            Do usłyszenia,<br>
+            Aurelia Interiors Studio
+          </p>
+        `,
+      }),
     })
   );
 

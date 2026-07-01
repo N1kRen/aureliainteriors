@@ -35,11 +35,14 @@ function removeQuotedHistory(value: string) {
     new RegExp(replyBoundaryLabel, "i"),
     /(?:^|\n)\s*On .{1,300}wrote:\s*/i,
     /(?:^|\n)\s*W dniu .{1,300}napisał(?:a|\(a\))?:\s*/i,
+    /(?:^|\n)\s*.+пользователь .{1,240}написал(?:а|\(а\))?:\s*/iu,
+    /(?:^|\n|\s)(?:пн|вт|ср|чт|пт|сб|вс)\.?[^\n]{0,300}<[^>\n]+>:\s*/iu,
     /(?:^|\n)\s*.+użytkownik .{1,240}napisał(?:a|\(a\))?:\s*/i,
     /(?:^|\n|\s)(?:pon\.?|wt\.?|śr\.?|czw\.?|pt\.?|sob\.?|niedz\.?|mon|tue|wed|thu|fri|sat|sun)[^\n]{0,240}<[^>\n]+>\s+napisa(?:ł|l)\(a\):/iu,
     /(?:^|\n|\s)[^\n]{0,240}<[^>\n]+>\s+(?:wrote|napisa(?:ł|l)(?:a|\(a\))?):\s*/iu,
+    /(?:^|\n|\s)[^\n]{0,300}<[^>\n]+>:\s*/iu,
     /(?:^|\n)\s*-{2,}\s*(Original Message|Wiadomość oryginalna)/i,
-    /(?:^|\n)\s*(From|Od):\s.+/i,
+    /(?:^|\n)\s*(From|Od|От):\s.+/i,
   ];
 
   const markerIndex = quoteMarkers.reduce<number>((earliest, marker) => {
@@ -58,7 +61,9 @@ function removeQuotedHistory(value: string) {
     return /^On .+wrote:$/i.test(normalized)
       || /^W dniu .+napisał(?:a)?:$/i.test(normalized)
       || /^.+<[^>]+>\s+napisa(?:ł|l)\(a\):$/iu.test(normalized)
+      || /^.+<[^>]+>:\s*$/iu.test(normalized)
       || /^.+użytkownik .+napisał(?:a)?:$/i.test(normalized)
+      || /^.+пользователь .+написал(?:а|\(а\))?:$/iu.test(normalized)
       || /^-{2,}\s*(Original Message|Wiadomość oryginalna)/i.test(normalized);
   });
   const replyLines = legacyLineMarkerIndex >= 0 ? lines.slice(0, legacyLineMarkerIndex) : lines;
